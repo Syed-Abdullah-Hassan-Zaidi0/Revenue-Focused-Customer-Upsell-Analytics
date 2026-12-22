@@ -1,0 +1,7 @@
+add_on,monthly_price,have_it_pct,do_not_have_it,model_auc
+Online security,5.0,0.4584,2037,0.745
+Online backup,5.0,0.5068,1855,0.719
+Device protection,5.0,0.4991,1884,0.771
+Tech support,5.0,0.461,2027,0.766
+Streaming TV,10.0,0.5033,1868,0.794
+Streaming movies,10.0,0.5089,1847,0.795
