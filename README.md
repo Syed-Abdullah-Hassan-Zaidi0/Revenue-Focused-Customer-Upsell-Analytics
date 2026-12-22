@@ -56,7 +56,8 @@ notebook_SQL/Revenue_Analysis.ipynb       Cleaning, prices, models, scoring, exp
 notebook_SQL/queries.sql                  9 business questions in SQL
 notebook_SQL/upsell.db                    SQLite database with the results
 notebook_SQL/upsell_predictions.csv       One row per customer
-PowerBI/Customer Upsell Dashboard.pbit    Power BI dashboard (template)
+PowerBI/Customer Upsell Dashboard.pbix    Power BI dashboard, with the data inside
+PowerBI/Customer Upsell Dashboard.pbit    The same dashboard as a template, without data
 PowerBI/Upsell_POwerbi.pbix               First version of the dashboard (old rule-based method)
 PowerBI/upsell_powerbi.csv                Data for the dashboard
 PowerBI/addon_summary.csv                 Price, ownership and AUC for each add-on
@@ -67,6 +68,6 @@ docs/                                     Live web dashboard
 
 1. Install the libraries: `pip install pandas numpy scikit-learn matplotlib jupyter`
 2. Run `notebook_SQL/Revenue_Analysis.ipynb` from its own folder. It rebuilds the CSV files and the database.
-3. Open the Power BI template. It asks for `DataFolder`: enter the full path of your `PowerBI` folder, ending with `\`, and select **Load**.
+3. Open `Customer Upsell Dashboard.pbix` in Power BI Desktop. To refresh it with your own files, go to **Transform data > Edit parameters** and set `DataFolder` to the full path of your `PowerBI` folder, ending with `\`.
 
 **Tools:** Python (pandas, scikit-learn, matplotlib), SQL (SQLite), Power BI, HTML and JavaScript
