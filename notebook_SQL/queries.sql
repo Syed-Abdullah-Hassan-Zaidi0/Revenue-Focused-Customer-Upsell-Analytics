@@ -1,187 +1,98 @@
-/*
--- to check table--
-.tables
+-- Customer Upsell Analytics: SQL queries (SQLite, database: upsell.db)
+-- Tables:
+--   upsell_predictions  one row per customer (7,043 rows)
+--   addon_summary       one row per add-on (6 rows)
+-- likelihood = how often similar customers already have the add-on. It is not a measured purchase rate.
 
 
--- to check customer--
-SELECT COUNT(*) AS total_customers
-FROM upsell_predictions;
--- to check data (limit ke sath)
-SELECT * 
+-- 1. How many customers can be offered an add-on, and why are the others left out?
+SELECT status,
+       COUNT(*) AS customers,
+       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct_of_all
 FROM upsell_predictions
-LIMIT 10;
+GROUP BY status
+ORDER BY customers DESC;
 
 
-
--- 🟦 UPSALE BUSINESS QUERIES (IMPORTANT)
--- 3️⃣ High upsell customers (Top priority)
-SELECT customerid,
-       upsell_probability,
-       upsell_priority
+-- 2. Size and value of each priority group
+SELECT priority,
+       COUNT(*) AS customers,
+       ROUND(AVG(likelihood), 2) AS avg_likelihood,
+       ROUND(SUM(expected_added_revenue), 0) AS expected_added_revenue
 FROM upsell_predictions
-WHERE upsell_probability >= 0.80
-ORDER BY upsell_probability DESC;
+WHERE priority <> 'Not scored'
+GROUP BY priority
+ORDER BY avg_likelihood DESC;
 
--- 2️⃣ Medium upsell customers (Medium priority)
-SELECT customerid,
-       upsell_probability
+
+-- 3. Top 20 customers to contact first
+SELECT customerid, best_offer, offer_price, likelihood, expected_added_revenue, tenure_months, contract
 FROM upsell_predictions
-WHERE upsell_probability BETWEEN 0.50 AND 0.79
-ORDER BY upsell_probability DESC;
+WHERE priority = 'High'
+ORDER BY expected_added_revenue DESC
+LIMIT 20;
 
--- 1️⃣ Low upsell customers (Low priority)(AVOID)
-SELECT customerid,
-       upsell_probability   
+
+-- 4. Which add-on is the best offer most often?
+SELECT best_offer,
+       COUNT(*) AS customers,
+       SUM(CASE WHEN priority = 'High' THEN 1 ELSE 0 END) AS high_priority,
+       ROUND(SUM(expected_added_revenue), 0) AS expected_added_revenue
 FROM upsell_predictions
-WHERE upsell_probability < 0.50
-ORDER BY upsell_probability DESC;
+WHERE best_offer IS NOT NULL
+GROUP BY best_offer
+ORDER BY expected_added_revenue DESC;
 
---🟦 REVENUE-FOCUSED QUERIES (HR WOW)
--- 6️⃣ High upsell + high monthly charges
 
-SELECT customerid,
-       monthly_charges,
-       upsell_probability
+-- 5. High-priority rate by contract type
+SELECT contract,
+       COUNT(*) AS customers,
+       ROUND(100.0 * AVG(priority = 'High'), 1) AS high_priority_pct
 FROM upsell_predictions
-WHERE upsell_probability >= 0.80
-  AND monthly_charges > 80
-ORDER BY monthly_charges DESC;
+WHERE priority <> 'Not scored'
+GROUP BY contract
+ORDER BY high_priority_pct DESC;
 
---High value target
---Average monthly charges by upsell priority
 
-SELECT upsell_priority,
-       ROUND(AVG(monthly_charges), 2) AS avg_monthly_charges
+-- 6. High-priority rate by time with the company
+SELECT tenure_group,
+       COUNT(*) AS customers,
+       ROUND(100.0 * AVG(priority = 'High'), 1) AS high_priority_pct
 FROM upsell_predictions
-GROUP BY upsell_priority;
+WHERE priority <> 'Not scored'
+GROUP BY tenure_group
+ORDER BY tenure_group;
 
 
-
---🟦 CUSTOMER BEHAVIOR QUERIES
---8️⃣ Contract type vs upsell
-SELECT
-  contract_one_year,
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob
-FROM upsell_predictions
-GROUP BY contract_one_year;
-
-
-
-
-
-PRAGMA table_info(upsell_predictions);
+-- 7. Three best customers for each add-on (window function)
+WITH ranked AS (
+    SELECT best_offer, customerid, likelihood, expected_added_revenue,
+           ROW_NUMBER() OVER (PARTITION BY best_offer
+                              ORDER BY expected_added_revenue DESC, customerid) AS place
+    FROM upsell_predictions
+    WHERE best_offer IS NOT NULL
+)
+SELECT best_offer, place, customerid, likelihood, expected_added_revenue
+FROM ranked
+WHERE place <= 3
+ORDER BY best_offer, place;
 
 
-SELECT
-  contract_one_year,
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob
-FROM upsell_predictions
-GROUP BY contract_one_year;
+-- 8. How much of the value comes from the top 1,000 customers? (CTE)
+WITH ranked AS (
+    SELECT expected_added_revenue,
+           ROW_NUMBER() OVER (ORDER BY expected_added_revenue DESC) AS place
+    FROM upsell_predictions
+    WHERE expected_added_revenue IS NOT NULL
+)
+SELECT ROUND(SUM(CASE WHEN place <= 1000 THEN expected_added_revenue ELSE 0 END), 0) AS top_1000,
+       ROUND(SUM(expected_added_revenue), 0) AS all_customers,
+       ROUND(100.0 * SUM(CASE WHEN place <= 1000 THEN expected_added_revenue ELSE 0 END)
+                   / SUM(expected_added_revenue), 1) AS top_1000_pct
+FROM ranked;
 
 
-
-SELECT * FROM upsell_predictions LIMIT 1;*/
-
-
---1️⃣ Table check (safe)
-SELECT * 
-FROM upsell_predictions
-LIMIT 5;
-
---🟦 2️⃣ Total customers
-SELECT COUNT(*) AS total_customers
-FROM upsell_predictions;
-
---3 High Upsell Customers (Top Priority)
-SELECT customerid,
-       upsell_probability,
-       upsell_priority
-FROM upsell_predictions
-WHERE upsell_probability >= 0.80
-ORDER BY upsell_probability DESC;
-
-
---4️⃣ Revenue Focus (High upsell + high charges)
-SELECT customerid,
-       monthly_charges,
-       upsell_probability
-FROM upsell_predictions
-WHERE upsell_probability >= 0.80
-  AND monthly_charges > 80
-ORDER BY monthly_charges DESC;
-
-
-
-
--- 5️⃣ Contract Type vs Upsell (🔥 HR WOW)
--- 🔹 One-Year Contract Customers
-
-SELECT
-  "contract_One year" AS one_year_contract,
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_one_year
-FROM upsell_predictions
-WHERE "contract_One year" = 1;
-
-
---🔹 Two-Year Contract Customers
-SELECT
-  "contract_Two year" AS two_year_contract,
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_two_year
-FROM upsell_predictions
-WHERE "contract_Two year" = 1;
-
---🟦 6️⃣ Payment Method vs Upsell
---Credit Card (Automatic)
-SELECT
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_credit_card
-FROM upsell_predictions
-WHERE "payment_method_Credit card (automatic)" = 1;
---Electronic Check
-SELECT
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_electronic_check
-FROM upsell_predictions
-WHERE "payment_method_Electronic check" = 1;
-
-
---7️⃣ Internet Type vs Upsell
---Fiber Optic
-SELECT
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_using_fiber
-FROM upsell_predictions
-WHERE "internet_service_Fiber optic" = 1;
-
---DSL(AVOID)
-SELECT
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_using_dsl   
-FROM upsell_predictions
-WHERE "internet_service_DSL" = 1; 
---No Internet Service(AVOID)
-SELECT
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob_no_internet_service
-FROM upsell_predictions
-WHERE "internet_service_No" = 1;
-
-
-
--- 8️⃣ Loyalty Insight (Tenure based)
-SELECT
-  CASE
-    WHEN tenure_months < 12 THEN 'New Customers'
-    WHEN tenure_months BETWEEN 12 AND 36 THEN 'Mid-term Customers'
-    ELSE 'Loyal Customers'
-  END AS customer_group,
-  COUNT(*) AS customers,
-  ROUND(AVG(upsell_probability), 2) AS avg_upsell_prob
-FROM upsell_predictions
-GROUP BY customer_group;
-
-
+-- 9. How good is the model for each add-on? (AUC: 0.5 = guessing, 1.0 = perfect)
+SELECT add_on, monthly_price, ROUND(100 * have_it_pct, 1) AS have_it_pct, do_not_have_it, model_auc
+FROM addon_summary
+ORDER BY model_auc DESC;
