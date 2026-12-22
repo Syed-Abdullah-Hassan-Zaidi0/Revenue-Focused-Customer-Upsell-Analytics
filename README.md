@@ -1,5 +1,10 @@
 # 📈 Revenue-Focused Customer Upsell Analytics
-<img width="1317" height="773" alt="image" src="https://github.com/user-attachments/assets/46fe28e4-7093-40d4-acf8-a2e64125114a" />
+
+**[Open the live dashboard](https://syed-abdullah-hassan-zaidi0.github.io/Revenue-Focused-Customer-Upsell-Analytics/)**
+
+![Customer Upsell Dashboard](docs/dashboard.jpg)
+
+> **Note:** The data has no record of past upgrades, so upsell potential is defined by a business rule: active customers with above-median monthly charges and tenure. The probability shows how well a customer fits that rule. The dashboard covers the 1,407 customers in the model's test set.
 
 
 ## 🧩 Problem Statement
